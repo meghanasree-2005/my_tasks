@@ -1,0 +1,6 @@
+{
+  "name": "Todo List",
+  "description": "A elegant and polished Material 3 Todo List app with category tagging, dark mode support, and scheduled local push notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
