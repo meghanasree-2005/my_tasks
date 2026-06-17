@@ -947,6 +947,7 @@ fun ColumnScope.TaskListSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TaskCard(
     item: TodoItem,
@@ -982,174 +983,189 @@ fun TaskCard(
             .testTag("todo_item_${item.id}")
             .border(
                 width = 1.dp,
-                color = if (item.isCompleted) Color.Transparent else MaterialTheme.colorScheme.outline,
+                color = if (item.isCompleted) Color.Transparent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                 shape = RoundedCornerShape(16.dp)
             ),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (item.isCompleted) {
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.4f) // bg-[#1C1B1F]/40
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.15f)
             } else {
-                MaterialTheme.colorScheme.surface // bg-[#1C1B1F]
+                MaterialTheme.colorScheme.surface
             }
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(14.dp)
         ) {
-            // Drag handle on the far left
-            Icon(
-                imageVector = Icons.Default.DragHandle,
-                contentDescription = "Drag to reorder",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                modifier = dragModifier
-                    .padding(end = 8.dp)
-                    .size(18.dp)
-                    .testTag("drag_handle_${item.id}")
-            )
-
-            // Rounded custom checkbox target
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .scale(checkBoxScale)
-                    .clip(CircleShape)
-                    .background(
-                        if (item.isCompleted) MaterialTheme.colorScheme.primary else Color.Transparent
-                    )
-                    .border(
-                        2.dp,
-                        MaterialTheme.colorScheme.primary,
-                        CircleShape
-                    )
-                    .clickable { onToggleComplete() }
-                    .testTag("checkbox_${item.id}"),
-                contentAlignment = Alignment.Center
+            // Row 1: Drag handle, Checkbox, Title/Description, Pin Button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
             ) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = item.isCompleted,
-                    enter = scaleIn(animationSpec = spring(dampingRatio = 0.5f, stiffness = 300f)) + fadeIn(),
-                    exit = scaleOut() + fadeOut()
+                // Drag handle on the far left
+                Icon(
+                    imageVector = Icons.Default.DragHandle,
+                    contentDescription = "Drag to reorder",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    modifier = dragModifier
+                        .padding(top = 4.dp, end = 8.dp)
+                        .size(18.dp)
+                        .testTag("drag_handle_${item.id}")
+                )
+
+                // Rounded custom checkbox target
+                Box(
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .size(24.dp)
+                        .scale(checkBoxScale)
+                        .clip(CircleShape)
+                        .background(
+                            if (item.isCompleted) MaterialTheme.colorScheme.primary else Color.Transparent
+                        )
+                        .border(
+                            2.dp,
+                            MaterialTheme.colorScheme.primary,
+                            CircleShape
+                        )
+                        .clickable { onToggleComplete() }
+                        .testTag("checkbox_${item.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = item.isCompleted,
+                        enter = scaleIn(animationSpec = spring(dampingRatio = 0.5f, stiffness = 300f)) + fadeIn(),
+                        exit = scaleOut() + fadeOut()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Completed",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // Task info block
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .alpha(cardAlpha)
+                ) {
+                    // Outer box to draw an animated horizontal strikethrough line
+                    Box(
+                        modifier = Modifier.drawBehind {
+                            if (strikethroughProgress > 0f) {
+                                val lineColor = textColor.copy(alpha = 0.5f)
+                                val y = size.height / 2f
+                                drawLine(
+                                    color = lineColor,
+                                    start = androidx.compose.ui.geometry.Offset(0f, y),
+                                    end = androidx.compose.ui.geometry.Offset(size.width * strikethroughProgress, y),
+                                    strokeWidth = 1.5.dp.toPx()
+                                )
+                            }
+                        }
+                    ) {
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = textColor
+                        )
+                    }
+
+                    if (item.description.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = item.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Pin / Unpin action button styled elegantly with rotation effect
+                IconButton(
+                    onClick = onTogglePinned,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .testTag("pin_btn_${item.id}")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = "Completed",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(12.dp)
+                        imageVector = Icons.Default.PushPin,
+                        contentDescription = if (item.isPinned) "Unpin task" else "Pin task",
+                        tint = if (item.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(18.dp).graphicsLayer(
+                            rotationZ = if (item.isPinned) 0f else -45f
+                        )
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Task info block
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .alpha(cardAlpha)
+            // Section Divider
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                thickness = 1.dp
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Row 2: Metadata Badges (left) and Action Buttons (right)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Outer box to draw an animated hand-drawn horizontal strikethrough line
-                Box(
-                    modifier = Modifier.drawBehind {
-                        if (strikethroughProgress > 0f) {
-                            val lineColor = textColor.copy(alpha = 0.5f)
-                            val y = size.height / 2f
-                            drawLine(
-                                color = lineColor,
-                                start = androidx.compose.ui.geometry.Offset(0f, y),
-                                end = androidx.compose.ui.geometry.Offset(size.width * strikethroughProgress, y),
-                                strokeWidth = 1.5.dp.toPx()
-                            )
-                        }
-                    }
+                // Badges FlowRow
+                FlowRow(
+                    modifier = Modifier
+                        .weight(1f)
+                        .alpha(cardAlpha),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = textColor
-                    )
-                }
-                
-                if (item.description.isNotEmpty()) {
-                    Text(
-                        text = item.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 1.dp)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    // Category custom tag
+                    // Category Tag
                     Row(
                         modifier = Modifier
                             .background(
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                                category.getColor().copy(alpha = 0.12f),
                                 CircleShape
                             )
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                            .border(
+                                width = 1.dp,
+                                color = category.getColor().copy(alpha = 0.2f),
+                                shape = CircleShape
+                            )
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Category unique identity dot
                         Box(
                             modifier = Modifier
-                                .size(5.dp)
+                                .size(6.dp)
                                 .clip(CircleShape)
                                 .background(category.getColor())
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = category.label.uppercase(),
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            letterSpacing = 0.5.sp
-                        )
-                    }
-
-                    // Priority Badge
-                    val priority = item.priorityEnum
-                    val prColor = priority.getColor()
-                    Row(
-                        modifier = Modifier
-                            .background(
-                                prColor.copy(alpha = 0.15f),
-                                CircleShape
-                            )
-                            .border(
-                                width = 0.75.dp,
-                                color = prColor.copy(alpha = 0.25f),
-                                shape = CircleShape
-                            )
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(prColor)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = priority.label.uppercase(),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = prColor,
+                            color = category.getColor(),
                             letterSpacing = 0.5.sp
                         )
                     }
@@ -1159,22 +1175,22 @@ fun TaskCard(
                         Row(
                             modifier = Modifier
                                 .background(
-                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
                                     CircleShape
                                 )
-                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Sync,
                                 contentDescription = "Recurrence Interval",
                                 tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(10.dp)
+                                modifier = Modifier.size(12.dp)
                             )
-                            Spacer(modifier = Modifier.width(3.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = item.recurrenceEnum.label.uppercase(),
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.secondary,
                                 letterSpacing = 0.5.sp
@@ -1190,78 +1206,73 @@ fun TaskCard(
                             modifier = Modifier
                                 .background(
                                     if (isUpcomingValue) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f)
                                     },
                                     CircleShape
                                 )
-                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isUpcomingValue) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.Transparent,
+                                    shape = CircleShape
+                                )
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Icon(
                                 imageVector = if (isUpcomingValue) Icons.Default.NotificationsActive else Icons.Default.Notifications,
                                 contentDescription = "Reminder",
                                 tint = if (isUpcomingValue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(10.dp)
+                                modifier = Modifier.size(12.dp)
                             )
-                            Spacer(modifier = Modifier.width(3.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = formatReminder(item.reminderTime),
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isUpcomingValue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(8.dp))
 
-            // Edit action button styled elegantly
-            IconButton(
-                onClick = onEdit,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("edit_btn_${item.id}")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = "Edit Item",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+                // Action Buttons Row (Edit & Delete)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Edit action button styled elegantly
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .testTag("edit_btn_${item.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit Item",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
 
-            // Pin / Unpin action button styled elegantly with rotation effect
-            IconButton(
-                onClick = onTogglePinned,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("pin_btn_${item.id}")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PushPin,
-                    contentDescription = if (item.isPinned) "Unpin task" else "Pin task",
-                    tint = if (item.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.size(20.dp).graphicsLayer(
-                        rotationZ = if (item.isPinned) 0f else -45f
-                    )
-                )
-            }
-
-            // Delete action button styled elegantly
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("delete_btn_${item.id}")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete Item",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                )
+                    // Delete action button styled elegantly
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .testTag("delete_btn_${item.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete Item",
+                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.75f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -1475,51 +1486,7 @@ fun AddTaskDialog(
                     }
                 }
 
-                // Priority Selection Title
-                Text(
-                    text = "Priority Level",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
 
-                // Row of priority options (Low, Medium, High)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TodoPriority.values().forEach { prio ->
-                        val isSelected = selectedPriority == prio
-                        val badgeBg = if (isSelected) prio.getColor() else prio.getColor().copy(alpha = 0.12f)
-                        val badgeColor = if (isSelected) Color.White else prio.getColor()
-                        val borderAlpha = if (isSelected) 0f else 0.25f
-                        
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(badgeBg)
-                                .border(
-                                    width = 1.dp,
-                                    color = prio.getColor().copy(alpha = borderAlpha),
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .clickable { selectedPriority = prio }
-                                .padding(vertical = 8.dp)
-                                .testTag("dialog_priority_${prio.name.lowercase()}"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = prio.label,
-                                color = badgeColor,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
 
                 // Custom Push-Notification reminder picker trigger
                 if (reminderTime == null) {
@@ -1749,28 +1716,7 @@ fun EditTaskDialog(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Priority Selection
-                Text("Priority Level", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TodoPriority.values().forEach { priority ->
-                        val isSelected = selectedPriority == priority
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { selectedPriority = priority },
-                            label = { Text(priority.label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = priority.getColor().copy(alpha = 0.2f),
-                                selectedLabelColor = priority.getColor()
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                    }
-                }
 
-                Spacer(modifier = Modifier.height(4.dp))
 
                 // Category Tag Selection
                 Text("Category Tag", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
